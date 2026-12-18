@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>叢林大冒險</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #14261c;
+      color: #f3f7f4;
+      margin: 0;
+      padding: 24px;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      background: #1e3829;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    h1, h2, h3 {
+      margin-top: 0;
+    }
+    .board-preview {
+      width: 100%;
+      max-height: 360px;
+      object-fit: contain;
+      background: #102017;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      border: 1px solid #355e47;
+    }
+    .row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+    input, select, button {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: none;
+      font-size: 15px;
+    }
+    input, select {
+      background: #f3f7f4;
+      color: #14261c;
+    }
+    button {
+      background: #43a047;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #388e3c;
+    }
+    button:disabled {
+      background: #5b6e63;
+      cursor: not-allowed;
+    }
+    .players-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .player-card {
+      background: #274735;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid #3f6e53;
+    }
+    .player-card.active {
+      border: 2px solid #ffd54f;
+    }
+    .log-box {
+      background: #102017;
+      border-radius: 10px;
+      padding: 14px;
+      height: 220px;
+      overflow-y: auto;
+      font-size: 14px;
+      line-height: 1.6;
+      border: 1px solid #2e523e;
+    }
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>叢林大冒險</h1>
+
+    <!-- 遊戲介面圖片：請將 board.png 改成你放在 static/ 的實際圖片檔名 -->
+    <img class="board-preview" src="/static/board.JPG" alt="遊戲介面圖片" />
+
+    <!-- 階段 1：設定人數與玩家 -->
+    <div id="setup-section">
+      <h2>1. 遊戲設定</h2>
+      <div class="row">
+        <label for="player-count">玩家人數（2～5人）：</label>
+        <select id="player-count">
+          <option value="2">2 人</option>
+          <option value="3">3 人</option>
+          <option value="4">4 人</option>
+          <option value="5">5 人</option>
+        </select>
+        <button type="button" onclick="renderPlayerInputs()">建立玩家欄位</button>
+      </div>
+      <div id="player-inputs"></div>
+      <button type="button" id="start-btn" onclick="startGame()" class="hidden">開始冒險</button>
+    </div>
+
+    <!-- 階段 2：遊戲進行中 -->
+    <div id="game-section" class="hidden">
+      <div class="row">
+        <strong id="round-info">第 1 局 / 共 5 局</strong>
+        <span>｜</span>
+        <strong id="turn-info">目前輪到：-</strong>
+        <span>｜ 終點：第 20 格</span>
+      </div>
+
+      <div class="row">
+        <button type="button" id="roll-btn" onclick="takeTurn()">擲骰子行動</button>
+        <button type="button" onclick="location.reload()">重新開始</button>
+      </div>
+
+      <!-- 抽卡互動區 -->
+      <div id="card-panel" class="player-card hidden">
+        <h3>命運與機會抽卡</h3>
+        <p>請選擇一張卡片（1～4）：</p>
+        <div class="row">
+          <button type="button" onclick="resolveCard('好運')">1. 好運</button>
+          <button type="button" onclick="resolveCard('厄運')">2. 厄運</button>
+          <button type="button" onclick="resolveCard('命運')">3. 命運</button>
+          <button type="button" onclick="resolveCard('考驗')">4. 考驗</button>
+        </div>
+      </div>
+
+      <!-- 考驗卡互動區 -->
+      <div id="challenge-panel" class="player-card hidden">
+        <h3>遇到考驗！</h3>
+        <p>是否支付 200 點進行祭祀？若不支付，下一回合只能擲一顆骰子。</p>
+        <div class="row">
+          <button type="button" onclick="resolveChallenge(true)">支付 200 點</button>
+          <button type="button" onclick="resolveChallenge(false)">改為下回合擲一顆骰子</button>
+        </div>
+      </div>
+
+      <div id="players-grid" class="players-grid"></div>
+
+      <h3>冒險紀錄</h3>
+      <div id="log-box" class="log-box"></div>
+    </div>
+
+    <!-- 階段 3：最終排名 -->
+    <div id="result-section" class="hidden">
+      <h2>最終排名</h2>
+      <div id="ranking-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const PIECES = ["猴子", "老虎", "大象", "獅子", "蛇"];
+    const FINISH_POSITION = 20;
+    const MAX_ROUNDS = 5;
+    const MAP_EVENTS = {
+      3: "毒菇林",
+      5: "神秘沼澤",
+      8: "巨樹村",
+      10: "古榕王",
+      12: "營地",
+      15: "命運與機會"
+    };
+
+    let players = [];
+    let currentRound = 1;
+    let currentPlayerIndex = 0;
+    let pendingPlayer = null;
+    let waitingForChoice = false;
+
+    function addLog(msg) {
+      const box = document.getElementById("log-box");
+      const p = document.createElement("div");
+      p.textContent = msg;
+      box.appendChild(p);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderPlayerInputs() {
+      const count = parseInt(document.getElementById("player-count").value, 10);
+      const container = document.getElementById("player-inputs");
+      container.innerHTML = "";
+
+      for (let i = 0; i < count; i++) {
+        const div = document.createElement("div");
+        div.className = "row";
+        const optionsHtml = PIECES.map((piece, idx) =>
+          `<option value="${piece}" ${idx === i ? "selected" : ""}>${piece}</option>`
+        ).join("");
+        div.innerHTML = `
+          <span>玩家 ${i + 1}：</span>
+          <input type="text" id="p-name-${i}" value="玩家${i + 1}" placeholder="輸入姓名" />
+          <select id="p-piece-${i}">${optionsHtml}</select>
+        `;
+        container.appendChild(div);
+      }
+      document.getElementById("start-btn").classList.remove("hidden");
+    }
+
+    function startGame() {
+      const count = parseInt(document.getElementById("player-count").value, 10);
+      const chosenPieces = new Set();
+      players = [];
+
+      for (let i = 0; i < count; i++) {
+        const name = document.getElementById(`p-name-${i}`).value.trim() || `玩家${i + 1}`;
+        const piece = document.getElementById(`p-piece-${i}`).value;
+        if (chosenPieces.has(piece)) {
+          alert(`棋子「${piece}」重複選擇了，請每位玩家選不同棋子！`);
+          return;
+        }
+        chosenPieces.add(piece);
+        players.push({
+          name,
+          piece,
+          hp: 1000,
+          position: 0,
+          finished: false,
+          eliminated: false,
+          oneDiceNextTurn: false,
+          turns: 0
+        });
+      }
+
+      document.getElementById("setup-section").classList.add("hidden");
+      document.getElementById("game-section").classList.remove("hidden");
+      currentRound = 1;
+      currentPlayerIndex = 0;
+      addLog("遊戲開始！每位玩家初始點數 1000 點，終點為第 20 格。");
+      updateStatusUI();
+      skipToNextValidPlayer();
+    }
+
+    function hasRemainingPlayers() {
+      return players.some(p => !p.eliminated && !p.finished);
+    }
+
+    function updateStatusUI() {
+      document.getElementById("round-info").textContent = `第 ${currentRound} 局 / 共 ${MAX_ROUNDS} 局`;
+      const active = players[currentPlayerIndex];
+      document.getElementById("turn-info").textContent = active ? `目前輪到：${active.name}（${active.piece}）` : "遊戲結束";
+
+      const grid = document.getElementById("players-grid");
+      grid.innerHTML = players.map((p, idx) => {
+        let stateText = "冒險中";
+        if (p.eliminated) stateText = "已出局";
+        else if (p.finished) stateText = "已抵達終點";
+        return `
+          <div class="player-card ${idx === currentPlayerIndex && !p.eliminated && !p.finished ? "active" : ""}">
+            <strong>${p.name}</strong>（${p.piece}）<br />
+            點數：${p.hp} ｜ 位置：第 ${p.position} 格<br />
+            回合數：${p.turns} ｜ 狀態：${stateText}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function advanceTurn() {
+      currentPlayerIndex++;
+      skipToNextValidPlayer();
+    }
+
+    function skipToNextValidPlayer() {
+      while (currentRound <= MAX_ROUNDS) {
+        if (!hasRemainingPlayers()) {
+          endGame("所有玩家均已抵達終點或出局！");
+          return;
+        }
+        while (currentPlayerIndex < players.length) {
+          const p = players[currentPlayerIndex];
+          if (!p.eliminated && !p.finished && p.turns < currentRound) {
+            updateStatusUI();
+            document.getElementById("roll-btn").disabled = false;
+            return;
+          }
+          currentPlayerIndex++;
+        }
+        currentRound++;
+        currentPlayerIndex = 0;
+      }
+      endGame("五局冒險已全部結束！");
+    }
+
+    function rollDie() {
+      return Math.floor(Math.random() * 6) + 1;
+    }
+
+    function updatePoints(player, delta) {
+      player.hp += delta;
+      addLog(`${player.name} 點數變化 ${delta >= 0 ? "+" + delta : delta}，目前點數：${player.hp}`);
+    }
+
+    function takeTurn() {
+      if (waitingForChoice) return;
+      const player = players[currentPlayerIndex];
+      if (!player || player.eliminated || player.finished) return;
+
+      document.getElementById("roll-btn").disabled = true;
+      addLog(`--- [第 ${currentRound} 局] ${player.name} 的回合（目前點數：${player.hp}，位置：第 ${player.position} 格）---`);
+
+      let steps = 0;
+      if (player.oneDiceNextTurn) {
+        player.oneDiceNextTurn = false;
+        const d1 = rollDie();
+        steps = d1;
+        addLog(`${player.name} 本回合只能擲一顆骰子，擲出 ${d1} 點，前進 ${steps} 格。`);
+      } else {
+        const d1 = rollDie();
+        const d2 = rollDie();
+        steps = d1 + d2;
+        addLog(`${player.name} 擲出 ${d1} 點與 ${d2} 點，總和 ${steps} 點，前進 ${steps} 格。`);
+      }
+
+      player.position += steps;
+      player.turns += 1;
+      addLog(`${player.name} 移動到第 ${player.position} 格。`);
+
+      const event = MAP_EVENTS[player.position] || "普通道路";
+      addLog(`遇到事件：${event}`);
+
+      if (event === "毒菇林") {
+        updatePoints(player, -10);
+      } else if (event === "神秘沼澤") {
+        updatePoints(player, -5);
+      } else if (event === "巨樹村") {
+        updatePoints(player, 5);
+      } else if (event === "古榕王") {
+        updatePoints(player, 10);
+      } else if (event === "營地") {
+        addLog(`${player.name} 抵達營地，點數不變！`);
+      } else if (event === "命運與機會") {
+        pendingPlayer = player;
+        waitingForChoice = true;
+        updateStatusUI();
+        document.getElementById("card-panel").classList.remove("hidden");
+        return;
+      }
+
+      finalizePlayerStep(player);
+    }
+
+    function resolveCard(card) {
+      document.getElementById("card-panel").classList.add("hidden");
+      const player = pendingPlayer;
+      addLog(`${player.name} 抽到「${card}」卡！`);
+
+      if (card === "好運") {
+        addLog("發現古代石碑，獲得 200 點寶藏！");
+        updatePoints(player, 200);
+      } else if (card === "厄運") {
+        addLog("遭遇毒蛇攻擊，支付 100 點購買血清！");
+        updatePoints(player, -100);
+      } else if (card === "命運") {
+        addLog("探險隊迷失方向！所有未出局玩家點數平均重新分配！");
+        const active = players.filter(p => !p.eliminated);
+        if (active.length > 0) {
+          const total = active.reduce((sum, p) => sum + p.hp, 0);
+          const avg = Math.floor(total / active.length);
+          active.forEach(p => { p.hp = avg; });
+          addLog(`每位未出局玩家重新分配後的點數：${avg}`);
+        }
+      } else if (card === "考驗") {
+        document.getElementById("challenge-panel").classList.remove("hidden");
+        return;
+      }
+
+      waitingForChoice = false;
+      pendingPlayer = null;
+      finalizePlayerStep(player);
+    }
+
+    function resolveChallenge(payPoints) {
+      document.getElementById("challenge-panel").classList.add("hidden");
+      const player = pendingPlayer;
+      if (payPoints) {
+        updatePoints(player, -200);
+      } else {
+        player.oneDiceNextTurn = true;
+        addLog(`${player.name} 選擇不支付點數，下一回合只能擲一顆骰子！`);
+      }
+      waitingForChoice = false;
+      pendingPlayer = null;
+      finalizePlayerStep(player);
+    }
+
+    function finalizePlayerStep(player) {
+      if (player.hp < 0) {
+        player.eliminated = true;
+        addLog(`${player.name} 點數低於 0，已經出局！`);
+      } else if (player.position >= FINISH_POSITION) {
+        player.finished = true;
+        addLog(`${player.name} 抵達終點，冒險結束！`);
+      }
+
+      updateStatusUI();
+      advanceTurn();
+    }
+
+    function endGame(reason) {
+      document.getElementById("roll-btn").disabled = true;
+      addLog(`=== 遊戲結束：${reason} ===`);
+
+      const ranked = [...players].sort((a, b) => b.hp - a.hp);
+      const resultSection = document.getElementById("result-section");
+      const list = document.getElementById("ranking-list");
+      resultSection.classList.remove("hidden");
+
+      const rowsHtml = ranked.map((p, i) => {
+        let status = "五局結束";
+        if (p.eliminated) status = "出局";
+        else if (p.finished) status = "抵達終點";
+        return `<li>第 ${i + 1} 名：<strong>${p.name}</strong>（棋子：${p.piece}）｜點數：${p.hp}｜狀態：${status}</li>`;
+      }).join("");
+
+      const winner = ranked[0];
+      list.innerHTML = `<ol>${rowsHtml}</ol><p><strong>最終獲勝者：${winner.name}（最高點數：${winner.hp}）</strong></p>`;
+    }
+
+    renderPlayerInputs();
+  </script>
+</body>
+</html>
