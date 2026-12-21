@@ -22,7 +22,60 @@
     }
     h1, h2, h3 {
       margin-top: 0;
-    }
+    }.jungle-board {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-template-rows: repeat(5, minmax(76px, auto));
+  gap: 8px;
+  background: #ffffff;
+  padding: 16px;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  margin: 16px 0;
+}
+.board-cell {
+  position: relative;
+  border: 2px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 12px;
+  background: #f8fafc;
+  color: #1e293b;
+}
+.board-cell.is-start { background: #ecfdf5; border-color: #34d399; }
+.board-cell.is-event { background: #f3e8ff; border-color: #c084fc; }
+.board-cell.is-bad { background: #ffe4e6; border-color: #fb7185; }
+.board-cell.is-good { background: #e0f2fe; border-color: #38bdf8; }
+.cell-num { position: absolute; top: 4px; left: 6px; font-size: 10px; color: #64748b; font-weight: bold; }
+.cell-title { font-weight: 700; margin-top: 8px; line-height: 1.2; }
+.cell-tokens { display: flex; gap: 4px; margin-top: 6px; min-height: 12px; flex-wrap: wrap; justify-content: center; }
+.mini-token { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #fff; }
+.mini-token.is-inactive { opacity: 0.3; }
+.mini-token.is-active { transform: scale(1.25); box-shadow: 0 0 0 2px #facc15; }
+.tok-0 { background: #e53935; }
+.tok-1 { background: #43a047; }
+.tok-2 { background: #1e88e5; }
+.tok-3 { background: #fdd835; }
+.board-center {
+  grid-column: 2 / 7;
+  grid-row: 2 / 5;
+  background: linear-gradient(135deg, #ecfdf5, #e0f2fe);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  color: #0f172a;
+}
+.board-center h3 { margin: 0 0 6px; font-size: 20px; }
+.board-center p { margin: 0; font-size: 13px; color: #475569; }
     .board-preview {
       width: 100%;
       max-height: 360px;
@@ -105,7 +158,12 @@
     <h1>叢林大冒險</h1>
 
     <!-- 遊戲介面圖片：請將 board.png 改成你放在 static/ 的實際圖片檔名 -->
-    <img class="board-preview" src="/static/board.JPG" alt="遊戲介面圖片" />
+   <div id="jungle-board" class="jungle-board">
+  <div class="board-center">
+    <h3>叢林大冒險</h3>
+    <p id="board-center-info">第 1 局｜2–4 位玩家｜終點第 20 格</p>
+  </div>
+</div>
 
     <!-- 階段 1：設定人數與玩家 -->
     <div id="setup-section">
@@ -462,7 +520,66 @@ function playDiceAnimation(finalD1, finalD2, onDone) {
     d2.textContent = DICE_FACES[finalD2] || "🎲";
     if (onDone) onDone();
   }, 600);
+}const GRID_POS = [
+  [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1],
+  [7, 2], [7, 3], [7, 4], [7, 5],
+  [6, 5], [5, 5], [4, 5], [3, 5], [2, 5], [1, 5],
+  [1, 4], [1, 3], [1, 2],
+  [1, 1]
+];
+
+function renderJungleBoard(eventText = "") {
+  const board = document.getElementById("jungle-board");
+  if (!board) return;
+
+  board.querySelectorAll(".board-cell").forEach(el => el.remove());
+
+  for (let pos = 0; pos < 20; pos++) {
+    const [col, row] = GRID_POS[pos];
+    const cell = document.createElement("div");
+    cell.className = "board-cell";
+    cell.style.gridColumn = col;
+    cell.style.gridRow = row;
+
+    const ev = (typeof MAP_EVENTS !== "undefined" && MAP_EVENTS[pos]) ? MAP_EVENTS[pos] : "";
+    const title = ev || (pos === 0 ? "起點" : "普通道路");
+    if (pos === 0) cell.classList.add("is-start");
+    else if (ev.includes("沼澤") || ev.includes("蘑菇")) cell.classList.add("is-bad");
+    else if (ev.includes("巨樹")) cell.classList.add("is-good");
+    else if (ev) cell.classList.add("is-event");
+
+    let tokensHtml = "";
+    if (typeof players !== "undefined" && Array.isArray(players)) {
+      for (let i = 0; i < 4; i++) {
+        const p = players[i];
+        const pPos = p ? Math.min(Math.max(p.position, 0), 19) : 0;
+        if (pPos === pos) {
+          const isActive = Boolean(p) && i === currentPlayerIndex && !p.finished;
+          const cls = `mini-token tok-${i} ${!p ? "is-inactive" : ""} ${isActive ? "is-active" : ""}`;
+          tokensHtml += `<span class="${cls}" title="${p ? p.name : "未上場"}"></span>`;
+        }
+      }
+    }
+
+    cell.innerHTML = `
+      <span class="cell-num">#${pos}</span>
+      <div class="cell-title">${title}</div>
+      <div class="cell-tokens">${tokensHtml}</div>
+    `;
+    board.appendChild(cell);
+  }
+
+  const info = document.getElementById("board-center-info");
+  if (info && typeof currentRound !== "undefined") {
+    const cur = (typeof players !== "undefined" && players[currentPlayerIndex]) ? players[currentPlayerIndex] : null;
+    const turnStr = cur ? `目前輪到：${cur.name}` : "等待開始";
+    info.textContent = eventText
+      ? `第 ${currentRound} 局｜${turnStr}｜${eventText}`
+      : `第 ${currentRound} 局｜${turnStr}｜終點第 20 格`;
+  }
 }
+
+renderJungleBoard();
   </script>
 </body>
 </html>
