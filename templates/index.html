@@ -89,7 +89,15 @@
     }
     .hidden {
       display: none;
-    }
+    }.dice-area { display: flex; gap: 16px; justify-content: center; margin: 16px 0; }
+.die { width: 64px; height: 64px; background: #f3f7f4; color: #14261c; border-radius: 12px; font-size: 36px; font-weight: bold; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35); }
+.die.rolling { animation: diceRoll 0.15s linear infinite; }
+@keyframes diceRoll {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.1); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+    
   </style>
 </head>
 <body>
@@ -123,7 +131,10 @@
         <strong id="turn-info">目前輪到：-</strong>
         <span>｜ 終點：第 20 格</span>
       </div>
-
+<div class="dice-area">
+  <div id="die-1" class="die">🎲</div>
+  <div id="die-2" class="die">🎲</div>
+</div>
       <div class="row">
         <button type="button" id="roll-btn" onclick="takeTurn()">擲骰子行動</button>
         <button type="button" onclick="location.reload()">重新開始</button>
@@ -432,6 +443,26 @@
     }
 
     renderPlayerInputs();
+  const DICE_FACES = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+function playDiceAnimation(finalD1, finalD2, onDone) {
+  const d1 = document.getElementById("die-1");
+  const d2 = document.getElementById("die-2");
+  if (!d1 || !d2) { if (onDone) onDone(); return; }
+  d1.classList.add("rolling");
+  d2.classList.add("rolling");
+  const timer = setInterval(() => {
+    d1.textContent = DICE_FACES[Math.floor(Math.random() * 6) + 1];
+    d2.textContent = DICE_FACES[Math.floor(Math.random() * 6) + 1];
+  }, 80);
+  setTimeout(() => {
+    clearInterval(timer);
+    d1.classList.remove("rolling");
+    d2.classList.remove("rolling");
+    d1.textContent = DICE_FACES[finalD1] || "🎲";
+    d2.textContent = DICE_FACES[finalD2] || "🎲";
+    if (onDone) onDone();
+  }, 600);
+}
   </script>
 </body>
 </html>
