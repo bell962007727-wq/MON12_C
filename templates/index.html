@@ -320,7 +320,7 @@
       if (waitingForChoice) return;
       const player = players[currentPlayerIndex];
       if (!player || player.eliminated || player.finished) return;
-
+playDiceAnimation(1, 1, null);
       document.getElementById("roll-btn").disabled = true;
       addLog(`--- [第 ${currentRound} 局] ${player.name} 的回合（目前點數：${player.hp}，位置：第 ${player.position} 格）---`);
 
