@@ -320,7 +320,7 @@
       if (waitingForChoice) return;
       const player = players[currentPlayerIndex];
       if (!player || player.eliminated || player.finished) return;
-playDiceAnimation(1, 1, null);
+
       document.getElementById("roll-btn").disabled = true;
       addLog(`--- [第 ${currentRound} 局] ${player.name} 的回合（目前點數：${player.hp}，位置：第 ${player.position} 格）---`);
 
@@ -330,11 +330,11 @@ playDiceAnimation(1, 1, null);
         const d1 = rollDie();
         steps = d1;
         addLog(`${player.name} 本回合只能擲一顆骰子，擲出 ${d1} 點，前進 ${steps} 格。`);
-      } else {
+     playDiceAnimation(d1, 0, null); } else {
         const d1 = rollDie();
         const d2 = rollDie();
         steps = d1 + d2;
-        addLog(`${player.name} 擲出 ${d1} 點與 ${d2} 點，總和 ${steps} 點，前進 ${steps} 格。`);
+        addLog(`${player.name} 擲出 ${d1} 點與 ${d2} 點，總和 ${steps} 點，前進 ${steps} 格。`);playDiceAnimation(d1, d2, null);
       }
 
       player.position += steps;
