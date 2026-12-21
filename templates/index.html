@@ -103,12 +103,11 @@
     <div id="setup-section">
       <h2>1. 遊戲設定</h2>
       <div class="row">
-        <label for="player-count">玩家人數（2～5人）：</label>
+        <label for="player-count">玩家人數（2～4人）：</label>
         <select id="player-count">
           <option value="2">2 人</option>
           <option value="3">3 人</option>
           <option value="4">4 人</option>
-          <option value="5">5 人</option>
         </select>
         <button type="button" onclick="renderPlayerInputs()">建立玩家欄位</button>
       </div>
@@ -166,7 +165,7 @@
   </div>
 
   <script>
-    const PIECES = ["猴子", "老虎", "大象", "獅子", "蛇"];
+    const PIECES = ["紅", "綠", "藍", "黃"];
     const FINISH_POSITION = 20;
     const MAX_ROUNDS = 5;
     const MAP_EVENTS = {
